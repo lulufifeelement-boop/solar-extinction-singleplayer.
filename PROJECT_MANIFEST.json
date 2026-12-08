@@ -1,0 +1,123 @@
+{
+  "project": "SOLAR EXTINCTION",
+  "version": "0.5.0",
+  "milestone": "cross-platform single-player + touch controls + installable offline PWA",
+  "entrypoint": "index.html",
+  "rendering": "WebGL2 with high-detail beveled hard-surface geometry, triplanar PBR atlas sampling and procedural detail",
+  "external_runtime_dependencies": [],
+  "solar_grid": {
+    "frequency": 4,
+    "cells": 162,
+    "pentagons": 12,
+    "hexagons": 150
+  },
+  "implemented": [
+    "third-person movement",
+    "solar cell cooling",
+    "heat and health",
+    "water inventory",
+    "ice extraction and processing",
+    "upgrade shop",
+    "one automatic water turret",
+    "local save and resume",
+    "local structured game agent",
+    "water skimmer vehicle visual model",
+    "survey drone visual model",
+    "static scene mesh batching",
+    "high-detail four-arm operator suit with helmet, visor, articulated manipulators and dual life-support vessels",
+    "beveled hard-surface station, weapon, turret and vehicle geometry",
+    "profiled pressure vessels and tapered weapon barrel geometry",
+    "11 distinct procedural weapon geometry variants; 4 primary models displayed in the base armory",
+    "six-wheel Water Skimmer with correctly oriented wheels, tread blocks and fasteners",
+    "4K desktop PBR atlas maps for base color, tangent-space normal and ORM",
+    "adaptive 2K PBR atlases for software renderers, mobile GPUs and limited texture hardware",
+    "8 tileable material families at 1024x1024 per material: ceramic armor, brushed titanium, glacial ice, carbon composite, thermal rubber, hazard coating, visor glass and anodized alloy",
+    "static geometry batching with VAO-safe dynamic element-buffer resizing",
+    "adaptive touch interface for phones and tablets",
+    "virtual movement joystick with analog input",
+    "touch drag camera-look zone",
+    "touch fire, jump, interact and run controls",
+    "automatic mobile render resolution scaling",
+    "PWA manifest and home-screen install metadata",
+    "service-worker offline cache for application shell and mobile texture atlases",
+    "local autosave on page visibility change and unload"
+  ],
+  "not_implemented": [
+    "authoritative backend",
+    "online multiplayer",
+    "voice chat",
+    "external AI providers",
+    "remote REST, WebSocket and MCP APIs",
+    "production-scale solar grid",
+    "interactive weapon switching and gameplay behaviours for all display variants",
+    "drivable vehicles and full vehicle control",
+    "external AI provider integration and multiplayer",
+    "external AI provider integration",
+    "gameplay behaviours for all weapon variants"
+  ],
+  "assets": {
+    "material_atlases": [
+      "assets/materials/pbr_atlas_basecolor.png",
+      "assets/materials/pbr_atlas_normal.png",
+      "assets/materials/pbr_atlas_orm.png",
+      "assets/materials/pbr_atlas_basecolor_mobile.png",
+      "assets/materials/pbr_atlas_normal_mobile.png",
+      "assets/materials/pbr_atlas_orm_mobile.png"
+    ],
+    "materials": [
+      "ceramic armor",
+      "brushed titanium",
+      "glacial ice",
+      "carbon composite",
+      "thermal rubber",
+      "hazard coating",
+      "visor glass",
+      "anodized alloy"
+    ],
+    "geometry": [
+      "four-arm pressure-suit operator",
+      "Mist Sprayer / Spit style weapon",
+      "Pocket Squirter display model",
+      "Gusher twin-barrel model",
+      "Backpack Pump model",
+      "water skimmer six-wheel service vehicle",
+      "survey drone",
+      "water turbine turret",
+      "orbital base modules",
+      "faceted ice deposit"
+    ],
+    "texture_spec": {
+      "desktop_atlas": "4096x2048",
+      "mobile_atlas": "2048x1024",
+      "material_tile": "1024x1024 desktop / 512x512 mobile",
+      "maps": [
+        "baseColor (sRGB)",
+        "normal (tangent-space RGB)",
+        "ORM (R=AO, G=roughness, B=metallic)"
+      ],
+      "projection": "triplanar world-space"
+    },
+    "weapon_geometry_variants": [
+      "Mist Sprayer / Spit",
+      "Pocket Squirter",
+      "Gusher",
+      "Backpack Pump",
+      "Hydra Quad",
+      "Hose Cannon",
+      "Splash Launcher",
+      "Riptide",
+      "Gravity Sling",
+      "HYDRO RAIL",
+      "Mega H-Bomb"
+    ]
+  },
+  "asset_catalog": "docs/ART_ASSET_CATALOG.html",
+  "material_catalog": "assets/materials/catalog.html",
+  "screenshots": [
+    "screenshots/art-pass-overview-v04.jpg",
+    "screenshots/art-pass-geometry-v04.png",
+    "assets/materials/material_contact_sheet.jpg",
+    "assets/materials/normal_contact_sheet.jpg",
+    "assets/materials/orm_contact_sheet.jpg"
+  ]
+}
