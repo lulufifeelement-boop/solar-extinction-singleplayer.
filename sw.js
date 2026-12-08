@@ -1,4 +1,4 @@
-const CACHE_NAME = 'solar-extinction-singleplayer-v05';
+const CACHE_NAME = 'solar-extinction-singleplayer-v06-2';
 const CORE_ASSETS = ['./','./index.html','./src/main.js','./src/styles.css','./manifest.webmanifest','./icons/app-icon.svg','./icons/apple-touch-icon.png'];
 const TEXTURE_ASSETS = ['./assets/materials/pbr_atlas_basecolor_mobile.webp','./assets/materials/pbr_atlas_normal_mobile.webp','./assets/materials/pbr_atlas_orm_mobile.webp'];
 self.addEventListener('install', event => {
