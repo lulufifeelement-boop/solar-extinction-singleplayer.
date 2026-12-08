@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "SOLAR EXTINCTION — Single Player",
+  "short_name": "SOLAR EXTINCTION",
+  "description": "Одиночная браузерная 3D-игра для компьютера и смартфона. Сенсорное управление, установка на главный экран и локальное сохранение.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
+  "background_color": "#071018",
+  "theme_color": "#071018",
+  "orientation": "any",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "./icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

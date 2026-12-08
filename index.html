@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#071018" />
+  <meta name="description" content="SOLAR EXTINCTION — браузерная 3D-игра о промышленном охлаждении звезды." />
+  <title>SOLAR EXTINCTION</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/app-icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no" />
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="game-canvas" aria-label="Трёхмерный игровой мир SOLAR EXTINCTION" data-testid="game-canvas"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark"><span></span><span></span><span></span></div>
+        <div><div class="brand-name">SOLAR <b>EXTINCTION</b></div><div class="brand-sub">ORBITAL INDUSTRIES · FIELD DIVISION</div></div>
+      </div>
+      <div class="top-status"><span class="live-dot"></span><span>СИМУЛЯЦИЯ АКТИВНА</span><i></i><span id="save-status">АВТОСОХРАНЕНИЕ ВКЛ.</span></div>
+      <div class="top-actions">
+        <button class="icon-btn" id="install-btn" title="Установить игру" aria-label="Установить игру" hidden>⇩</button>
+        <button class="icon-btn" id="sound-btn" title="Звук" aria-label="Звук">♫</button>
+        <button class="icon-btn" id="pause-btn" title="Пауза" aria-label="Пауза">Ⅱ</button>
+      </div>
+    </header>
+
+    <section class="mission-card glass-panel">
+      <div class="eyebrow">ТЕКУЩИЙ КОНТРАКТ <span class="contract-id">#SE-001</span></div>
+      <div class="mission-title">Снизить активность<br/><em>солнечной поверхности</em></div>
+      <div class="mission-copy">Начните с доступных горячих ячеек. Соберите лёд, восстановите запас воды и разверните первую автономную турель.</div>
+      <div class="mission-progress-head"><span>ГЛОБАЛЬНОЕ ОХЛАЖДЕНИЕ</span><b id="global-progress">0.0%</b></div>
+      <div class="progress-track"><span id="global-progress-bar"></span></div>
+      <div class="mission-foot"><span><i class="tiny-hex"></i><span id="cooled-count">0</span> / <span id="cell-count">162</span> СЕКТОРОВ</span><span id="sector-label">СЕКТОР A-01</span></div>
+    </section>
+
+    <section class="resource-strip glass-panel">
+      <div class="resource-item"><div class="resource-icon water-icon">◒</div><div><label>ВОДА</label><strong><span id="water-value">36</span><small> л</small></strong><div class="mini-track"><i id="water-bar"></i></div></div></div>
+      <div class="resource-item"><div class="resource-icon ice-icon">◇</div><div><label>ЛЁД</label><strong><span id="ice-value">0</span><small> RU</small></strong><div class="resource-sub">Рюкзак оператора</div></div></div>
+      <div class="resource-item"><div class="resource-icon credit-icon">◈</div><div><label>КРЕДИТЫ</label><strong><span id="credit-value">40</span><small> CR</small></strong><div class="resource-sub">Личный баланс</div></div></div>
+    </section>
+
+    <section class="heat-card glass-panel">
+      <div class="heat-top"><span>ТЕРМИЧЕСКАЯ НАГРУЗКА</span><b id="heat-value">12%</b></div>
+      <div class="heat-track"><i id="heat-bar"></i><span></span></div>
+      <div class="heat-bottom"><span id="heat-caption">НОРМАЛЬНО</span><span>ЗАЩИТА КОСТЮМА <b id="shield-level">T1</b></span></div>
+    </section>
+
+    <section class="health-card glass-panel">
+      <div class="health-head"><span>СОСТОЯНИЕ ОПЕРАТОРА</span><b id="health-value">100%</b></div>
+      <div class="health-track"><i id="health-bar"></i></div>
+      <div class="health-foot"><span>ПУЛЬС <b id="pulse-value">72</b> BPM</span><span id="player-state">В БОЕВОЙ ЗОНЕ</span></div>
+    </section>
+
+    <div class="center-reticle" aria-hidden="true"><span></span><i></i></div>
+    <div id="aim-label" class="aim-label">ПОИСК ПОВЕРХНОСТИ</div>
+
+    <aside class="side-objective glass-panel">
+      <div class="panel-kicker">ПЛАН ОПЕРАЦИИ</div>
+      <div class="objective-row active" id="objective-cool"><span class="objective-index">01</span><div><b>ОХЛАДИТЬ ЗВЕЗДУ</b><small>Обработайте горячие ячейки</small></div><span class="objective-check">○</span></div>
+      <div class="objective-row" id="objective-ice"><span class="objective-index">02</span><div><b>ДОБЫТЬ ЛЁД</b><small>Найдите ледяной выход</small></div><span class="objective-check">○</span></div>
+      <div class="objective-row" id="objective-refill"><span class="objective-index">03</span><div><b>ВОССТАНОВИТЬ ЗАПАС</b><small>Переработайте лёд и заправьтесь</small></div><span class="objective-check">○</span></div>
+      <div class="objective-row" id="objective-turret"><span class="objective-index">04</span><div><b>АВТОМАТИЗИРОВАТЬ</b><small>Разверните водяную турель</small></div><span class="objective-check">○</span></div>
+      <div class="objective-note"><span class="note-icon">⌁</span><span id="objective-hint">Наведите прицел на раскалённую поверхность и удерживайте ЛКМ.</span></div>
+    </aside>
+
+    <div class="interaction-prompt" id="interaction-prompt"><kbd>E</kbd><span>ВЗАИМОДЕЙСТВОВАТЬ</span></div>
+
+    <section class="tool-hud glass-panel">
+      <div class="tool-label"><span>АКТИВНЫЙ ИНСТРУМЕНТ</span><b id="weapon-name">MIST SPRAYER</b></div>
+      <div class="tool-visual"><div class="tool-gun"><i></i><span></span></div><div class="tool-stats"><div><label>ДАВЛЕНИЕ</label><b id="pressure-value">1.0x</b></div><div><label>РАСХОД</label><b>2.5 л / импульс</b></div></div></div>
+      <div class="quickbar">
+        <button class="quick-slot selected" data-weapon="0"><span>1</span><b>◌</b></button>
+        <button class="quick-slot locked" data-weapon="1"><span>2</span><b>⌁</b></button>
+        <button class="quick-slot locked" data-weapon="2"><span>3</span><b>⌖</b></button>
+        <button class="quick-slot locked" data-weapon="3"><span>4</span><b>▤</b></button>
+        <div class="quick-help">ЛКМ · ОГОНЬ <i></i> 1–4 · ВЫБОР</div>
+      </div>
+    </section>
+
+    <section class="bottom-actions">
+      <button class="action-chip" id="store-open"><span class="action-icon">◇</span><span><b>АРСЕНАЛ</b><small>Улучшения</small></span><kbd>B</kbd></button>
+      <button class="action-chip" id="build-open"><span class="action-icon">⌘</span><span><b>СТРОИТЕЛЬСТВО</b><small>Автоматизация</small></span><kbd>V</kbd></button>
+      <button class="action-chip" id="map-open"><span class="action-icon">◎</span><span><b>КАРТА</b><small>Сектора</small></span><kbd>M</kbd></button>
+      <button class="action-chip" id="ai-open"><span class="action-icon">✳</span><span><b>AI LAB</b><small>Игровой агент</small></span><kbd>J</kbd></button>
+    </section>
+
+
+    <div id="touch-look-zone" aria-hidden="true"></div>
+    <section id="touch-controls" aria-label="Сенсорное управление">
+      <div class="touch-move-wrap">
+        <div class="touch-caption">MOVE</div>
+        <div id="move-stick" class="move-stick" aria-label="Движение персонажа"><span class="stick-ring"></span><span id="move-knob" class="stick-knob"></span></div>
+      </div>
+      <div class="touch-action-wrap">
+        <button id="touch-run" class="touch-button touch-run" aria-label="Удерживать для бега">RUN</button>
+        <button id="touch-jump" class="touch-button touch-jump" aria-label="Прыжок">↑</button>
+        <button id="touch-fire" class="touch-button touch-fire" aria-label="Распыление воды">FIRE</button>
+        <button id="touch-interact" class="touch-button touch-interact" aria-label="Взаимодействовать">E</button>
+      </div>
+    </section>
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+    <div class="screen-overlay" id="modal-layer" hidden>
+      <section class="modal glass-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="modal-close" id="modal-close" aria-label="Закрыть">×</button>
+        <div class="eyebrow" id="modal-kicker">ORBITAL INDUSTRIES</div>
+        <h2 id="modal-title">АРСЕНАЛ</h2>
+        <div id="modal-content"></div>
+      </section>
+    </div>
+
+    <footer class="bottom-hints"><span><kbd>W A S D</kbd> ПЕРЕМЕЩЕНИЕ</span><span><kbd>SHIFT</kbd> БЕГ</span><span><kbd>SPACE</kbd> ИМПУЛЬС</span><span><kbd>E</kbd> ВЗАИМОДЕЙСТВИЕ</span><span><kbd>МЫШЬ</kbd> ОБЗОР</span></footer>
+    <div class="build-tag">SINGLE PLAYER 0.5 <i>·</i> PBR MATERIALS <i>·</i> WEBGL2</div>
+  </main>
+  <script>
+(async()=>{
+  const boot=document.createElement('div'); boot.id='boot-screen'; boot.textContent='SOLAR EXTINCTION · ЗАГРУЗКА';
+  boot.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#071018;color:#d9f3f0;font:12px monospace;letter-spacing:.12em';
+  document.body.appendChild(boot);
+  try {
+    const response=await fetch('./src/main.js.gz');
+    if(!response.ok) throw new Error('Не удалось загрузить игровой модуль');
+    if(!('DecompressionStream' in window)) throw new Error('Обновите браузер для запуска игры');
+    const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+    const source=await new Response(stream).text();
+    const blob=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+    const script=document.createElement('script'); script.src=blob;
+    script.onload=()=>{boot.remove();URL.revokeObjectURL(blob);};
+    script.onerror=()=>{boot.textContent='ОШИБКА ЗАПУСКА';};
+    document.body.appendChild(script);
+  } catch(error) { boot.textContent='ОШИБКА: '+error.message; console.error(error); }
+})();
+</script>
+  <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(() => {});</script>
+</body>
+</html>
