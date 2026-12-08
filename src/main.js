@@ -10,7 +10,7 @@
   const modalContent = document.getElementById('modal-content');
   const $ = (id) => document.getElementById(id);
   const SAVE_KEY = 'solar-extinction-save-v02';
-  const WORLD_RADIUS = 42;
+  const WORLD_RADIUS = 180;
   const MAX_HEAT = 1000;
   const WATER_PER_SHOT = 2.5;
   const CELLS_FREQUENCY = 4;
@@ -216,7 +216,7 @@
     const maxTextureSize=gl.getParameter(gl.MAX_TEXTURE_SIZE)||2048;
     let coarsePointer=false;try{coarsePointer=window.matchMedia('(pointer:coarse)').matches;}catch(e){}
     const memoryGB=Number(navigator.deviceMemory||0);
-    const useMobileAtlas=true; // Cross-platform hosted build: shared 2K WebP atlas for reliable phone/desktop delivery.
+    const useMobileAtlas=softwareRenderer||maxTextureSize<4096||coarsePointer||(memoryGB>0&&memoryGB<6);
     const suffix=useMobileAtlas?'_mobile':'';
     const files=useMobileAtlas?['pbr_atlas_basecolor_mobile.webp','pbr_atlas_normal_mobile.webp','pbr_atlas_orm_mobile.webp']:['pbr_atlas_basecolor.png','pbr_atlas_normal.png','pbr_atlas_orm.png'];
     Promise.all(files.map(file=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('PBR texture load failed: '+file));img.src='./assets/materials/'+file;}))).then(images=>{
@@ -298,10 +298,19 @@
   function makeBasis(up,forward){const u=v3.norm(up);let f=v3.norm(v3.project(forward,u));if(v3.len(f)<.0001)f=[0,0,-1];const r=v3.norm(v3.cross(f,u));f=v3.norm(v3.cross(u,r));return {right:r,up:u,forward:f};}
   function surfaceNAt(origin,dir,distance){const d=v3.norm(v3.project(dir,origin));return v3.norm(v3.add(v3.mul(origin,Math.cos(distance/WORLD_RADIUS)),v3.mul(d,Math.sin(distance/WORLD_RADIUS))));}
   const basis0=startBasis();
-  const stationN=surfaceNAt(startN,basis0.right,3.4);
+  const stationN=surfaceNAt(startN,basis0.right,7.5);
   const iceN=surfaceNAt(startN,basis0.forward,12.0);
   const stationBasis=makeBasis(stationN,basis0.forward);
   const iceBasis=makeBasis(iceN,basis0.forward);
+
+  // Walkable world uses a small set of non-overlapping footprint colliders.
+  // Treat the station and ice extractor as solid facilities, not dozens of overlapping spheres.
+  const surfaceObstacles=[
+    {n:stationN,radius:4.05,name:'комплекс станции'},
+    {n:iceN,radius:2.70,name:'ледяной экстрактор'}
+  ];
+  const skimmerN=surfaceNAt(stationN,stationBasis.right,6.35);
+  surfaceObstacles.push({n:skimmerN,radius:1.28,name:'сервисный транспорт'});
   let baseWater=32;
   let totalIceDelivered=0,totalWaterRefilled=0;
   let turret=null;
@@ -328,7 +337,7 @@
   function hasClearAim(){return currentAimCell>=0&&cells[currentAimCell].heat>0;}
 
   const meshesToDelete=[];
-  const stars=Array.from({length:150},(_,i)=>{const y=1-2*(i+.5)/150,rad=Math.sqrt(1-y*y),a=i*2.399963;return [Math.cos(a)*rad*180,y*180,Math.sin(a)*rad*180];});
+  const stars=Array.from({length:150},(_,i)=>{const y=1-2*(i+.5)/150,rad=Math.sqrt(1-y*y),a=i*2.399963;return [Math.cos(a)*rad*720,y*720,Math.sin(a)*rad*720];});
   const starPositions=[],starNormals=[],starColors=[];for(const p of stars){starPositions.push(...p);starNormals.push(0,1,0);starColors.push(.43,.62,.68,.65);} 
   const starMesh=createMesh(starPositions,starNormals,starColors,null);
 
@@ -362,7 +371,7 @@
   }
   function flushModelBatch(){collectingModels=false;uploadModelBatch(modelBatches,modelBatchMeshes);renderModelBatch(modelBatchMeshes,modelBatches);}
   const staticModelMeshes=new Map(),staticModelGroups=new Map();
-  function buildStaticEnvironment(){beginModelBatch();drawSolarProminences(0);drawBase(0);drawArmoryRack();drawIceNode(0);drawWaterSkimmer(0);drawSurveyDrone(0);collectingModels=false;for(const [k,v] of modelBatches)staticModelGroups.set(k,{mode:v.mode,emissive:v.emissive});uploadModelBatch(modelBatches,staticModelMeshes);modelBatches.clear();}
+  function buildStaticEnvironment(){beginModelBatch();drawBase(0);drawArmoryRack();drawIceNode(0);drawWaterSkimmer(0);drawSurveyDrone(0);collectingModels=false;for(const [k,v] of modelBatches)staticModelGroups.set(k,{mode:v.mode,emissive:v.emissive});uploadModelBatch(modelBatches,staticModelMeshes);modelBatches.clear();}
 
   function draw(mesh,position,basis,scale,color,mode=0,emissive=0){if(collectingModels){collectModel(mesh,position,basis,scale,color,mode,emissive);return;}if(mesh===meshes.torus)scale=[scale[0]*2,scale[1]*10,scale[2]*2];const m=modelMatrix(position,basis,scale);gl.uniformMatrix4fv(loc.model,false,m);gl.uniformMatrix3fv(loc.normalMat,false,normalMatrix(basis,scale));gl.uniform4fv(loc.base,color);gl.uniform1i(loc.mode,mode);gl.uniform1f(loc.emissive,emissive);gl.bindVertexArray(mesh.vao);gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0);}
   function drawRaw(mesh,count,mode,model=mat4.identity(),basis=identityBasis,scale=[1,1,1],color=[1,1,1,1]){gl.uniformMatrix4fv(loc.model,false,model);gl.uniformMatrix3fv(loc.normalMat,false,normalMatrix(basis,scale));gl.uniform4fv(loc.base,color);gl.uniform1i(loc.mode,mode);gl.uniform1f(loc.emissive,0);gl.bindVertexArray(mesh.vao);gl.drawArrays(mode===4?gl.POINTS:gl.TRIANGLES,0,count);}
@@ -382,12 +391,52 @@
     gl.uniformMatrix4fv(loc.model,false,mat4.identity());gl.uniformMatrix3fv(loc.normalMat,false,new Float32Array([1,0,0,0,1,0,0,0,1]));gl.uniform1i(loc.mode,2);gl.uniform4fv(loc.base,[1,1,1,.95]);gl.uniform1f(loc.emissive,0);gl.bindVertexArray(cellMesh.vao);gl.drawArrays(gl.TRIANGLES,0,cellMesh.count);
     gl.uniformMatrix4fv(loc.model,false,mat4.identity());gl.uniformMatrix3fv(loc.normalMat,false,new Float32Array([1,0,0,0,1,0,0,0,1]));gl.uniform1i(loc.mode,3);gl.uniform4fv(loc.base,[.12,.20,.18,.54]);gl.bindVertexArray(lineVao);gl.drawArrays(gl.LINES,0,lineCount);
     renderModelBatch(staticModelMeshes,staticModelGroups);
+    drawSolarProminences(time);
+    drawNavigationBeacon(iceN,[.16,.72,1.0,1],time,0);
+    drawNavigationBeacon(stationN,[.12,1.0,.72,1],time,1);
     beginModelBatch();if(turret)drawTurret(time);drawPlayer(time);flushModelBatch();
     drawParticles();drawStarfield();
   }
   function drawSolarProminences(time){
-    const arcs=[{n:[.12,.92,.35],f:[0,0,1],r:1.55},{n:[-.62,.54,.56],f:[0,1,0],r:1.20},{n:[.7,.3,-.64],f:[1,0,0],r:1.35}];
-    for(let k=0;k<arcs.length;k++){const a=arcs[k],n=v3.norm(a.n),b=makeBasis(n,a.f);const p=v3.mul(n,WORLD_RADIUS+1.28+Math.sin(time*.7+k)*.08);draw(meshes.torus,p,b,[a.r,.18,a.r*.72],[1,.20+.06*Math.sin(time+k),.025,.92],0,.55);}
+    // Magnetic plasma loops. Each arch sits on the visible forward hemisphere and
+    // uses a sideways tangent so it reads as a curved flame, not a vertical beam.
+    const arcs=[
+      {n:[0,.985,-.17],f:[1,0,0],length:13.0,height:11.5,phase:.2},
+      {n:[.34,.91,-.22],f:[.93,0,.36],length:9.0,height:8.0,phase:1.7},
+      {n:[-.38,.90,-.20],f:[.92,0,-.39],length:9.4,height:8.6,phase:3.1},
+      {n:[.68,.69,-.24],f:[.34,0,.94],length:7.6,height:6.8,phase:4.4}
+    ];
+    for(let k=0;k<arcs.length;k++){
+      const a=arcs[k],normal=v3.norm(a.n),forward=v3.norm(v3.project(a.f,normal));
+      let previous=null;
+      for(let i=0;i<=16;i++){
+        const t=i/16,along=(t-.5)*a.length,surface=surfaceNAt(normal,forward,along);
+        const pulse=Math.sin(time*1.35+a.phase+t*4.4);
+        const rise=Math.pow(Math.sin(Math.PI*t),.82);
+        const height=.3+rise*a.height*(.84+.13*pulse);
+        const point=v3.mul(surface,WORLD_RADIUS+height);
+        if(previous){
+          const mid=v3.mul(v3.add(previous,point),.5),len=v3.len(v3.sub(point,previous));
+          const taper=Math.max(.08,Math.sin(Math.PI*t));
+          const radius=.12+.18*taper;
+          const heat=.5+.5*Math.sin(time*2.0+a.phase+t*5.0);
+          const colour=[1,.09+.40*heat,.012+.035*heat,1];
+          draw(meshes.cylinder,mid,segmentBasis(previous,point),[radius,len,radius],colour,0,2.1);
+        }
+        previous=point;
+      }
+      const tipSurface=surfaceNAt(normal,forward,0);
+      draw(meshes.sphere,v3.mul(tipSurface,WORLD_RADIUS+a.height+.35),identityBasis,[.32,.32,.32],[1,.27,.025,1],0,2.0);
+    }
+  }
+  function drawNavigationBeacon(n,color,time,phase){
+    const up=v3.norm(n),base=v3.mul(up,WORLD_RADIUS+.3);
+    const pulse=.5+.5*Math.sin(time*2.4+phase);
+    const top=v3.mul(up,WORLD_RADIUS+8.5+pulse*1.2);
+    draw(meshes.cylinder,v3.mul(v3.add(base,top),.5),segmentBasis(base,top),[.07,5.0+pulse*.7,.07],[color[0],color[1],color[2],.24],3,.9);
+    const ring=v3.mul(up,WORLD_RADIUS+1.25+pulse*.18);
+    draw(meshes.torus,ring,makeBasis(up,[0,0,1]),[1.05+pulse*.14,.06,1.05+pulse*.14],color,0,1.0);
+    draw(meshes.sphere,top,identityBasis,[.24,.24,.24],color,0,1.5);
   }
   function drawBase(time){
     const b=stationBasis,p=pointOnSurface(stationN,.12);
@@ -539,7 +588,7 @@
 
   function drawWaterSkimmer(time){
     const b=makeBasis(stationN,v3.rotate(stationBasis.forward,stationN,.65));
-    const p=pointOnSurface(surfaceNAt(stationN,stationBasis.right,-4.25),.15);
+    const p=pointOnSurface(surfaceNAt(stationN,stationBasis.right,6.35),.15);
     // anti-gravity service chassis with armored underside
     draw(meshes.bevelCube,offset(p,b,0,.52,0),b,[2.7,.40,4.15],[.13,.25,.30,1],6);
     draw(meshes.bevelCube,offset(p,b,0,.76,0),b,[2.48,.18,3.75],[.19,.34,.37,1],5);
@@ -646,7 +695,7 @@
   function drawStarfield(){gl.uniformMatrix4fv(loc.model,false,mat4.identity());gl.uniformMatrix3fv(loc.normalMat,false,new Float32Array([1,0,0,0,1,0,0,0,1]));gl.uniform4fv(loc.base,[1,1,1,.7]);gl.uniform1i(loc.mode,4);gl.uniform1f(loc.pointSize,1.8);gl.bindVertexArray(starMesh.vao);gl.drawArrays(gl.POINTS,0,starPositions.length/3);}
 
   let camera={position:[0,WORLD_RADIUS+4,8],target:[0,WORLD_RADIUS+1,-3],direction:[0,-.2,-1],pitch:-.10,yaw:0};
-  function updateCamera(){const p=currentPosition(),b=playerBasis();const back=v3.mul(b.forward,-8.7);const eye=v3.add(p,v3.add(back,v3.mul(b.up,4.0)));const target=v3.add(p,v3.add(v3.mul(b.forward,5.0),v3.mul(b.up,1.55+camera.pitch*4)));camera.position=eye;camera.target=target;camera.direction=v3.norm(v3.sub(target,eye));}
+  function updateCamera(){const p=currentPosition(),b=playerBasis();const back=v3.mul(b.forward,-11.2);const eye=v3.add(p,v3.add(back,v3.mul(b.up,5.1)));const target=v3.add(p,v3.add(v3.mul(b.forward,7.0),v3.mul(b.up,1.75+camera.pitch*4.5)));camera.position=eye;camera.target=target;camera.direction=v3.norm(v3.sub(target,eye));}
   function castSolarRay(origin,dir){const b=v3.dot(origin,dir),c=v3.dot(origin,origin)-WORLD_RADIUS*WORLD_RADIUS,disc=b*b-c;if(disc<0)return null;let t=-b-Math.sqrt(disc);if(t<0)t=-b+Math.sqrt(disc);if(t<0)return null;const hit=v3.add(origin,v3.mul(dir,t));return {t,point:hit,normal:v3.norm(hit)};}
   function refreshAim(){const hit=castSolarRay(camera.position,camera.direction);if(!hit){currentAimCell=-1;$('aim-label').textContent='ПОИСК ПОВЕРХНОСТИ';return;}currentAimCell=nearestCell(hit.normal);const c=cells[currentAimCell];$('aim-label').textContent=c.heat<=0?`СЕКТОР ${sectorName(currentAimCell)} · ОХЛАЖДЁН`:`СЕКТОР ${sectorName(currentAimCell)} · ${Math.round(c.heat/MAX_HEAT*100)}% ТЕПЛА`;}
   function sectorName(cellId){const n=String(Math.floor(cellId/6)+1).padStart(2,'0');return `A-${n}`;}
@@ -655,8 +704,13 @@
   function toast(message,type=''){const el=document.createElement('div');el.className='toast '+type;el.textContent=message;toastStack.appendChild(el);setTimeout(()=>{el.style.opacity='0';el.style.transform='translateY(-6px)';setTimeout(()=>el.remove(),220);},2600);}
   function setHint(text){$('objective-hint').textContent=text;}
   function setObjective(id,done,active=false){const el=$(id);if(!el)return;el.classList.toggle('complete',!!done);el.classList.toggle('active',!!active&&!done);el.querySelector('.objective-check').textContent=done?'✓':active?'◉':'○';}
-  function uiUpdate(){const cooled=cells.filter(c=>c.heat<=0).length;const percent=cooled/cells.length*100;$('global-progress').textContent=percent.toFixed(1)+'%';$('global-progress-bar').style.width=percent+'%';$('cooled-count').textContent=cooled;$('cell-count').textContent=cells.length;$('water-value').textContent=Math.round(player.water);$('water-bar').style.width=(player.water/player.maxWater*100)+'%';$('ice-value').textContent=player.iceRU;$('credit-value').textContent=Math.floor(player.credits);$('heat-value').textContent=Math.round(player.heat)+'%';$('heat-bar').style.width=player.heat+'%';$('health-value').textContent=Math.round(player.health)+'%';$('health-bar').style.width=player.health+'%';$('shield-level').textContent='T'+player.shieldLevel;$('pressure-value').textContent=(1+(player.damageLevel-1)*.25).toFixed(2)+'x';$('pulse-value').textContent=Math.round(68+player.heat*.18);$('heat-caption').textContent=player.heat>94?'КРИТИЧЕСКИЙ ПЕРЕГРЕВ':player.heat>80?'ОПАСНО':player.heat>65?'ПОВЫШЕННАЯ НАГРУЗКА':'НОРМАЛЬНО';$('heat-caption').style.color=player.heat>80?'#ff8b67':'#718a94';$('player-state').textContent=!player.alive?'ВОССТАНОВЛЕНИЕ':angularDistance(player.n,stationN)<7?'БЕЗОПАСНАЯ ЗОНА':'В БОЕВОЙ ЗОНЕ';
-    const cCool=cooled>0,iceDone=player.iceRU>0||totalIceDelivered>0,refillDone=totalWaterRefilled>0,turretDone=!!turret;setObjective('objective-cool',cCool,!cCool);setObjective('objective-ice',iceDone,!iceDone&&cCool);setObjective('objective-refill',refillDone,!refillDone&&iceDone);setObjective('objective-turret',turretDone,!turretDone&&refillDone);}
+  function uiUpdate(){const cooled=cells.filter(c=>c.heat<=0).length;const percent=cooled/cells.length*100;$('global-progress').textContent=percent.toFixed(1)+'%';$('global-progress-bar').style.width=percent+'%';$('cooled-count').textContent=cooled;$('cell-count').textContent=cells.length;$('water-value').textContent=Math.round(player.water);$('water-bar').style.width=(player.water/player.maxWater*100)+'%';$('ice-value').textContent=player.iceRU;$('credit-value').textContent=Math.floor(player.credits);$('heat-value').textContent=Math.round(player.heat)+'%';$('heat-bar').style.width=player.heat+'%';$('health-value').textContent=Math.round(player.health)+'%';$('health-bar').style.width=player.health+'%';$('shield-level').textContent='T'+player.shieldLevel;$('pressure-value').textContent=(1+(player.damageLevel-1)*.25).toFixed(2)+'x';$('pulse-value').textContent=Math.round(68+player.heat*.18);$('heat-caption').textContent=player.heat>94?'КРИТИЧЕСКИЙ ПЕРЕГРЕВ':player.heat>80?'ОПАСНО':player.heat>65?'ПОВЫШЕННАЯ НАГРУЗКА':'НОРМАЛЬНО';$('heat-caption').style.color=player.heat>80?'#ff8b67':'#718a94';$('player-state').textContent=!player.alive?'ВОССТАНОВЛЕНИЕ':angularDistance(player.n,stationN)<8.5?'БЕЗОПАСНАЯ ЗОНА':'В БОЕВОЙ ЗОНЕ';
+    const cCool=cooled>0,iceDone=player.iceRU>0||totalIceDelivered>0,refillDone=totalWaterRefilled>0,turretDone=!!turret;setObjective('objective-cool',cCool,!cCool);setObjective('objective-ice',iceDone,!iceDone&&cCool);setObjective('objective-refill',refillDone,!refillDone&&iceDone);setObjective('objective-turret',turretDone,!turretDone&&refillDone);
+    if(!cCool)setHint('ШАГ 1/4 · ОХЛАДИТЕ СЕКТОР. Свайпайте по правой части экрана, чтобы повернуть камеру. Наведите центральный прицел на оранжевую ячейку и удерживайте кнопку ОГОНЬ.');
+    else if(!iceDone)setHint(`ШАГ 2/4 · ДОБЫЧА ЛЬДА. Идите к СИНЕМУ МАЯКУ · ${Math.round(angularDistance(player.n,iceN))} м. У кристаллов нажмите ДЕЙСТВИЕ 3 раза.`);
+    else if(!refillDone)setHint(`ШАГ 3/4 · ВОССТАНОВИТЕ ВОДУ. Вернитесь к ЗЕЛЁНОМУ МАЯКУ · ${Math.round(angularDistance(player.n,stationN))} м. Нажмите ДЕЙСТВИЕ у модуля, затем ещё раз для заправки.`);
+    else if(!turretDone)setHint('ШАГ 4/4 · АВТОМАТИЗАЦИЯ. Откройте СТРОИТЕЛЬСТВО, накопите 160 CR и разверните водяную турель.');
+    else setHint('КОНТРАКТ SE-001 ВЫПОЛНЕН. Продолжайте охлаждать новые сектора и развивать станцию.');}
 
   function earnCredits(amount,reason){player.credits+=amount;if(amount>0)toast(`+${amount} CR · ${reason}`);}
   function fireWeapon(){if(!player.alive||modalKind)return;if(elapsed-player.lastFire<.34)return;if(currentAimCell<0){toast('ЦЕЛЬ ВНЕ ДАЛЬНОСТИ','warn');return;}if(player.water<WATER_PER_SHOT){toast('НЕТ ВОДЫ · НАПРАВЛЯЙТЕСЬ К ЗАПРАВКЕ','warn');return;}const cell=cells[currentAimCell];if(cell.heat<=0){toast('СЕКТОР УЖЕ ОХЛАЖДЁН');return;}player.lastFire=elapsed;player.shotCount++;player.water-=WATER_PER_SHOT;const before=cell.heat;const potency=Math.round(265* (1+(player.damageLevel-1)*.25));cell.heat=Math.max(0,cell.heat-potency);cell.wet=cell.heat>0?1.1:0;const removed=before-cell.heat;totalCooling+=removed;earnCredits(Math.floor(removed/100),'ОХЛАЖДЕНИЕ');const hit=castSolarRay(camera.position,camera.direction);if(hit){spawnSpray(v3.mul(hit.normal,WORLD_RADIUS*1.012),hit.normal,25);if(cell.heat<=0)spawnSteam(v3.mul(hit.normal,WORLD_RADIUS*1.015),hit.normal);}
@@ -664,7 +718,55 @@
     updateCellMesh();uiUpdate();saveGame(false);
   }
 
-  function movePlayer(dx,dy,dt,boost=false){if(!player.alive)return;const b=playerBasis();let dir=v3.add(v3.mul(b.right,dx),v3.mul(b.forward,dy));if(v3.len(dir)<.01)return;dir=v3.norm(dir);const speed=boost?RUN_SPEED:PLAYER_SPEED;const distance=speed*dt;const next=v3.norm(v3.add(v3.mul(player.n,Math.cos(distance/WORLD_RADIUS)),v3.mul(dir,Math.sin(distance/WORLD_RADIUS))));player.heading=v3.norm(v3.project(player.heading,next));if(v3.len(player.heading)<.001)player.heading=b.forward;player.n=next;player.walkPhase+=dt*10*(boost?1.4:1);}
+  function collisionAdjustedDirection(position,direction,stepLength){
+    let adjusted=direction;
+    const capsuleRadius=.58;
+    for(const obstacle of surfaceObstacles){
+      const minimum=obstacle.radius+capsuleRadius+.04;
+      if(angularDistance(position,obstacle.n)>minimum+stepLength+.25)continue;
+      const toward=v3.project(obstacle.n,position);
+      if(v3.len(toward)<.001)continue;
+      const towardDir=v3.norm(toward),closing=v3.dot(adjusted,towardDir);
+      if(closing>0)adjusted=v3.sub(adjusted,v3.mul(towardDir,closing));
+    }
+    return v3.len(adjusted)<.025?null:v3.norm(adjusted);
+  }
+  function resolveSurfaceCollisions(from,to){
+    let resolved=to;
+    const capsuleRadius=.58;
+    for(let pass=0;pass<3;pass++){
+      let changed=false;
+      for(const obstacle of surfaceObstacles){
+        const minimum=obstacle.radius+capsuleRadius+.04;
+        if(angularDistance(resolved,obstacle.n)>=minimum)continue;
+        let outward=v3.project(from,obstacle.n);
+        if(v3.len(outward)<.001)outward=v3.project(resolved,obstacle.n);
+        if(v3.len(outward)<.001)outward=playerBasis().right;
+        resolved=surfaceNAt(obstacle.n,v3.norm(outward),minimum);
+        changed=true;
+      }
+      if(!changed)break;
+    }
+    return resolved;
+  }
+  function movePlayer(dx,dy,dt,boost=false){
+    if(!player.alive)return;
+    const b=playerBasis();let dir=v3.add(v3.mul(b.right,dx),v3.mul(b.forward,dy));
+    if(v3.len(dir)<.01)return;dir=v3.norm(dir);
+    const speed=boost?RUN_SPEED:PLAYER_SPEED;
+    const distance=speed*dt;
+    const steps=Math.max(1,Math.ceil(distance/.12));
+    const stepAngle=distance/steps/WORLD_RADIUS;
+    for(let i=0;i<steps;i++){
+      const moveDir=collisionAdjustedDirection(player.n,dir,distance/steps);
+      if(!moveDir)continue;
+      const proposed=v3.norm(v3.add(v3.mul(player.n,Math.cos(stepAngle)),v3.mul(moveDir,Math.sin(stepAngle))));
+      player.n=resolveSurfaceCollisions(player.n,proposed);
+    }
+    player.heading=v3.norm(v3.project(player.heading,player.n));
+    if(v3.len(player.heading)<.001)player.heading=b.forward;
+    player.walkPhase+=dt*10*(boost?1.4:1);
+  }
   function rotatePlayerYaw(dx){player.heading=v3.norm(v3.rotate(player.heading,player.n,-dx*.0023));}
   function jump(){if(player.alive&&player.elevation<.08){player.jumpVelocity=5.2;}}
 
@@ -692,13 +794,13 @@
   function loadGame(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const d=JSON.parse(raw);if(![2,3].includes(d.version)||!Array.isArray(d.cells)||d.cells.length!==cells.length)return false;Object.assign(player,d.player||{});baseWater=d.baseWater??32;totalIceDelivered=d.totalIceDelivered||0;totalWaterRefilled=d.totalWaterRefilled||0;turret=d.turret||null;totalCooling=d.totalCooling||0;completedCells=d.completedCells||0;cells.forEach((c,i)=>c.heat=clamp(Number(d.cells[i]??MAX_HEAT),0,MAX_HEAT));updateCellMesh();uiUpdate();return true;}catch(e){console.warn('Save load failed',e);return false;}}
 
   function death(){if(!player.alive)return;player.alive=false;player.deaths++;player.health=0;toast('ПЕРЕГРЕВ · АВАРИЙНОЕ ВОССТАНОВЛЕНИЕ','warn');setTimeout(()=>{player.n=[...startN];player.heading=[0,0,-1];player.heat=18;player.health=100;player.alive=true;player.elevation=0;player.jumpVelocity=0;toast('ВОЗВРАТ В КАПСУЛУ · ПРОГРЕСС СОХРАНЁН');uiUpdate();saveGame(false);},2600);}
-  function updateSimulation(dt){if(modalKind==='pause')return;elapsed+=dt;if(player.alive){const id=nearestCell(player.n),onCooled=id>=0&&cells[id].heat<=0;const inSafeZone=angularDistance(player.n,stationN)<7.0;const heatRate=inSafeZone?-30:(onCooled?1.1:7.5)*(1-Math.min(.4,(player.shieldLevel-1)*.12));player.heat=clamp(player.heat+heatRate*dt,0,100);if(player.heat>95){player.health=clamp(player.health-12*dt,0,100);if(player.health<=0)death();}if(player.jumpVelocity!==0||player.elevation>0){player.elevation=Math.max(0,player.elevation+player.jumpVelocity*dt);player.jumpVelocity-=14*dt;if(player.elevation===0)player.jumpVelocity=0;}}
+  function updateSimulation(dt){if(modalKind==='pause')return;elapsed+=dt;if(player.alive){const id=nearestCell(player.n),onCooled=id>=0&&cells[id].heat<=0;const inSafeZone=angularDistance(player.n,stationN)<8.5;const heatRate=inSafeZone?-30:(onCooled?1.1:7.5)*(1-Math.min(.4,(player.shieldLevel-1)*.12));player.heat=clamp(player.heat+heatRate*dt,0,100);if(player.heat>95){player.health=clamp(player.health-12*dt,0,100);if(player.health<=0)death();}if(player.jumpVelocity!==0||player.elevation>0){player.elevation=Math.max(0,player.elevation+player.jumpVelocity*dt);player.jumpVelocity-=14*dt;if(player.elevation===0)player.jumpVelocity=0;}}
     let wetStateChanged=false;for(const c of cells)if(c.wet>0){const oldWet=c.wet;c.wet=Math.max(0,c.wet-dt);if(oldWet>0&&c.wet===0)wetStateChanged=true;}if(wetStateChanged)updateCellMesh();
     for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.p=v3.add(p.p,v3.mul(p.v,dt));p.v=v3.mul(p.v,.985);p.life-=dt;if(p.life<=0)particles.splice(i,1);}
     if(turret&&elapsed-turret.lastShot>4.5){turret.lastShot=elapsed;if(baseWater>=3){const target=nearestHotCell();if(target&&target.heat>0){baseWater-=3;turret.shots++;const before=target.heat;target.heat=Math.max(0,target.heat-210);totalCooling+=before-target.heat;earnCredits(Math.floor((before-target.heat)/140),'АВТОТУРЕЛЬ');if(before>0&&target.heat===0){completedCells++;earnCredits(35,'АВТОСЕКТОР');}spawnSteam(v3.mul(target.dir,WORLD_RADIUS*1.01),target.dir);updateCellMesh();uiUpdate();}}else toast('ТУРЕЛЬ ОЖИДАЕТ ВОДУ В РЕЗЕРВУАРЕ','warn');}
     if(elapsed-savedAt>15)saveGame(false);}
 
-  function cameraMatrices(){updateCamera();const width=canvas.clientWidth,height=canvas.clientHeight;const projection=mat4.perspective(Math.PI/3,Math.max(.1,width/height),.1,400);const view=mat4.lookAt(camera.position,camera.target,player.n);return mat4.multiply(projection,view);}
+  function cameraMatrices(){updateCamera();const width=canvas.clientWidth,height=canvas.clientHeight;const projection=mat4.perspective(Math.PI/3,Math.max(.1,width/height),.1,1400);const view=mat4.lookAt(camera.position,camera.target,player.n);return mat4.multiply(projection,view);}
   let lastFrame=performance.now(),frameCount=0,fpsClock=0,lastUi=0;
   function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.8)*renderQualityScale,w=Math.floor(canvas.clientWidth*dpr),h=Math.floor(canvas.clientHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
   const keys=new Set();let drag=false,lastMouse=null,pointerLocked=false;
@@ -756,7 +858,21 @@
   // A local, deterministic AI worker. It uses the same validated action functions as the visible controls.
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   function observeGame(){return {version:4,simTime:elapsed,renderer:rendererName,renderQualityScale,player:{position:[...player.n],heat:player.heat,health:player.health,water:player.water,iceRU:player.iceRU,credits:player.credits,alive:player.alive},solar:{cooled:cells.filter(c=>c.heat<=0).length,total:cells.length,nearestHotCell:nearestHotCell().id},resources:{baseWater,totalIceDelivered,totalWaterRefilled,iceDistance:angularDistance(player.n,iceN),baseDistance:angularDistance(player.n,stationN)},turret:!!turret};}
-  function agentMoveToward(targetN,seconds){let remaining=Math.min(seconds,2);while(remaining>0.001){const dist=angularDistance(player.n,targetN);if(dist<.65)break;const step=Math.min(.1,remaining,dist/PLAYER_SPEED);const tangent=v3.project(targetN,player.n);if(v3.len(tangent)<.0001)break;const dir=v3.norm(tangent);player.heading=dir;const d=PLAYER_SPEED*step;player.n=v3.norm(v3.add(v3.mul(player.n,Math.cos(d/WORLD_RADIUS)),v3.mul(dir,Math.sin(d/WORLD_RADIUS))));remaining-=step;}updateCamera();return observeGame();}
+  function agentMoveToward(targetN,seconds){
+    let remaining=Math.min(seconds,2);
+    while(remaining>0.001){
+      const dist=angularDistance(player.n,targetN);if(dist<.65)break;
+      const step=Math.min(.1,remaining,dist/PLAYER_SPEED);
+      const tangent=v3.project(targetN,player.n);if(v3.len(tangent)<.0001)break;
+      const desired=v3.norm(tangent),dir=collisionAdjustedDirection(player.n,desired,PLAYER_SPEED*step);
+      if(!dir){remaining-=step;continue;}
+      const proposed=v3.norm(v3.add(v3.mul(player.n,Math.cos(PLAYER_SPEED*step/WORLD_RADIUS)),v3.mul(dir,Math.sin(PLAYER_SPEED*step/WORLD_RADIUS))));
+      const next=resolveSurfaceCollisions(player.n,proposed);
+      if(angularDistance(next,player.n)>.0005){player.heading=v3.norm(v3.project(v3.sub(next,player.n),next));player.n=next;}
+      remaining-=step;
+    }
+    updateCamera();return observeGame();
+  }
   function agentMine(){if(angularDistance(player.n,iceN)>4.2)return {status:'rejected',error:'OUT_OF_RANGE'};if(elapsed-player.lastMine<.35)return {status:'rejected',error:'COOLDOWN_ACTIVE'};player.lastMine=elapsed;player.mineHits++;if(player.mineHits>=3){player.mineHits=0;player.iceRU++;}uiUpdate();return {status:'completed',iceRU:player.iceRU};}
   function agentDeposit(){if(angularDistance(player.n,stationN)>5.4)return {status:'rejected',error:'OUT_OF_RANGE'};if(player.iceRU<=0)return {status:'rejected',error:'NO_ICE'};const n=player.iceRU;player.iceRU=0;baseWater+=n*10;totalIceDelivered+=n;uiUpdate();return {status:'completed',iceDelivered:n,waterAdded:n*10};}
   function agentRefill(){if(angularDistance(player.n,stationN)>5.4)return {status:'rejected',error:'OUT_OF_RANGE'};const n=Math.min(player.maxWater-player.water,baseWater);if(n<=0)return {status:'rejected',error:'NO_WATER'};player.water+=n;baseWater-=n;totalWaterRefilled+=n;uiUpdate();return {status:'completed',waterAdded:n};}
@@ -774,7 +890,7 @@
       lastAgentReport=log;setHint('AI Player завершил план: добыл лёд, доставил его, заправил распылитель и охладил сектор.');toast('AI PLAYER · ПЛАН ЗАВЕРШЁН');
     }catch(e){lastAgentReport=log;setHint('AI Player остановился: '+e.message+'. Проверьте расстояние, ресурсы и состояние симуляции.');toast(e.message==='STOPPED'?'AI PLAYER ОСТАНОВЛЕН':'AI PLAYER · '+e.message,'warn');}finally{aiRunning=false;uiUpdate();saveGame(false);}}
 
-  window.SolarExtinctionAgent=Object.freeze({schemaVersion:'0.4-local',observe_game:observeGame,get_player_status:()=>observeGame().player,get_nearby_objects:()=>({iceNode:{id:'ice_node_01',distance:angularDistance(player.n,iceN)},waterModule:{id:'water_module_01',distance:angularDistance(player.n,stationN)}}),move_player:(direction,durationSeconds)=>{const b=playerBasis(),raw=v3.add(v3.mul(b.right,direction.x||0),v3.mul(b.forward,direction.z||0));if(v3.len(raw)<.01||durationSeconds>2||durationSeconds<=0)return {status:'rejected',error:'INVALID_DIRECTION_OR_DURATION'};const dir=v3.norm(raw),distance=PLAYER_SPEED*durationSeconds,target=v3.norm(v3.add(v3.mul(player.n,Math.cos(distance/WORLD_RADIUS)),v3.mul(dir,Math.sin(distance/WORLD_RADIUS))));return agentMoveToward(target,durationSeconds);},interact:()=>{const beforeIce=player.iceRU,beforeWater=player.water;interact();return {status:'completed',iceDelta:player.iceRU-beforeIce,waterDelta:player.water-beforeWater};},collect_ice:agentMine,transport_ice:agentDeposit,refill_water:agentRefill,fire_weapon:agentFireCell,purchase_upgrade:agentPurchase,place_turret:()=>{if(turret)return {status:'rejected',error:'ALREADY_BUILT'};if(angularDistance(player.n,stationN)>8)return {status:'rejected',error:'OUT_OF_RANGE'};if(player.credits<160)return {status:'rejected',error:'INSUFFICIENT_CREDITS'};player.credits-=160;turret={water:48,lastShot:elapsed,shots:0};uiUpdate();saveGame(false);return {status:'completed',type:'WATER_TURBINE_TURRET'};},save_game:()=>saveGame(false)?{status:'completed'}:{status:'rejected',error:'SAVE_UNAVAILABLE'},inspect_solar_surface:()=>cells.filter(c=>v3.dot(c.dir,player.n)>.6).map(c=>({cellId:c.id,heatQ:c.heat,state:c.heat===0?'COOLED':'HOT',distance:angularDistance(c.dir,player.n)})),run_local_player:runLocalAgent,get_last_run:()=>lastAgentReport.map(x=>({...x})),get_agent_status:()=>({running:aiRunning,lastRun:lastAgentReport.map(x=>({...x}))})});
+  window.SolarExtinctionAgent=Object.freeze({schemaVersion:'0.4-local',observe_game:observeGame,get_player_status:()=>observeGame().player,get_nearby_objects:()=>({iceNode:{id:'ice_node_01',distance:angularDistance(player.n,iceN)},waterModule:{id:'water_module_01',distance:angularDistance(player.n,stationN)},solidObjects:surfaceObstacles.map(o=>({name:o.name,distance:angularDistance(player.n,o.n),radius:o.radius,clearance:angularDistance(player.n,o.n)-o.radius-.58}))}),move_player:(direction,durationSeconds)=>{if(!direction||!Number.isFinite(direction.x)||!Number.isFinite(direction.z)||Math.hypot(direction.x,direction.z)<.01||durationSeconds>2||durationSeconds<=0)return {status:'rejected',error:'INVALID_DIRECTION_OR_DURATION'};let remaining=durationSeconds;while(remaining>.001){const step=Math.min(.05,remaining);movePlayer(direction.x,direction.z,step,false);remaining-=step;}return {status:'completed',player:observeGame().player};},interact:()=>{const beforeIce=player.iceRU,beforeWater=player.water;interact();return {status:'completed',iceDelta:player.iceRU-beforeIce,waterDelta:player.water-beforeWater};},collect_ice:agentMine,transport_ice:agentDeposit,refill_water:agentRefill,fire_weapon:agentFireCell,purchase_upgrade:agentPurchase,place_turret:()=>{if(turret)return {status:'rejected',error:'ALREADY_BUILT'};if(angularDistance(player.n,stationN)>8)return {status:'rejected',error:'OUT_OF_RANGE'};if(player.credits<160)return {status:'rejected',error:'INSUFFICIENT_CREDITS'};player.credits-=160;turret={water:48,lastShot:elapsed,shots:0};uiUpdate();saveGame(false);return {status:'completed',type:'WATER_TURBINE_TURRET'};},save_game:()=>saveGame(false)?{status:'completed'}:{status:'rejected',error:'SAVE_UNAVAILABLE'},inspect_solar_surface:()=>cells.filter(c=>v3.dot(c.dir,player.n)>.6).map(c=>({cellId:c.id,heatQ:c.heat,state:c.heat===0?'COOLED':'HOT',distance:angularDistance(c.dir,player.n)})),run_local_player:runLocalAgent,get_last_run:()=>lastAgentReport.map(x=>({...x})),get_agent_status:()=>({running:aiRunning,lastRun:lastAgentReport.map(x=>({...x}))})});
 
   function playShotSound(){try{if(!audioContext)audioContext=new (window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain(),filter=audioContext.createBiquadFilter();osc.type='triangle';osc.frequency.setValueAtTime(190,audioContext.currentTime);osc.frequency.exponentialRampToValueAtTime(85,audioContext.currentTime+.12);filter.type='lowpass';filter.frequency.value=620;gain.gain.setValueAtTime(.035,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.14);osc.connect(filter);filter.connect(gain);gain.connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+.15);}catch(e){soundOn=false;toast('WEB AUDIO НЕДОСТУПЕН','warn');}}
 

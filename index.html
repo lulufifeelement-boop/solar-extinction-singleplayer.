@@ -69,7 +69,7 @@
       <div class="objective-row" id="objective-ice"><span class="objective-index">02</span><div><b>ДОБЫТЬ ЛЁД</b><small>Найдите ледяной выход</small></div><span class="objective-check">○</span></div>
       <div class="objective-row" id="objective-refill"><span class="objective-index">03</span><div><b>ВОССТАНОВИТЬ ЗАПАС</b><small>Переработайте лёд и заправьтесь</small></div><span class="objective-check">○</span></div>
       <div class="objective-row" id="objective-turret"><span class="objective-index">04</span><div><b>АВТОМАТИЗИРОВАТЬ</b><small>Разверните водяную турель</small></div><span class="objective-check">○</span></div>
-      <div class="objective-note"><span class="note-icon">⌁</span><span id="objective-hint">Наведите прицел на раскалённую поверхность и удерживайте ЛКМ.</span></div>
+      <div class="objective-note"><span class="note-icon">⌁</span><span id="objective-hint">ШАГ 1/4 · Свайп справа поворачивает камеру. Наведите прицел на оранжевую ячейку и удерживайте ОГОНЬ.</span></div>
     </aside>
 
     <div class="interaction-prompt" id="interaction-prompt"><kbd>E</kbd><span>ВЗАИМОДЕЙСТВОВАТЬ</span></div>
@@ -94,17 +94,17 @@
     </section>
 
 
-    <div id="touch-look-zone" aria-hidden="true"></div>
+    <div id="touch-look-zone" aria-hidden="true"><span class="touch-look-tip">СВАЙП СПРАВА · ОБЗОР</span></div>
     <section id="touch-controls" aria-label="Сенсорное управление">
       <div class="touch-move-wrap">
-        <div class="touch-caption">MOVE</div>
+        <div class="touch-caption">ДВИЖЕНИЕ</div>
         <div id="move-stick" class="move-stick" aria-label="Движение персонажа"><span class="stick-ring"></span><span id="move-knob" class="stick-knob"></span></div>
       </div>
       <div class="touch-action-wrap">
-        <button id="touch-run" class="touch-button touch-run" aria-label="Удерживать для бега">RUN</button>
+        <button id="touch-run" class="touch-button touch-run" aria-label="Удерживать для бега">БЕГ</button>
         <button id="touch-jump" class="touch-button touch-jump" aria-label="Прыжок">↑</button>
-        <button id="touch-fire" class="touch-button touch-fire" aria-label="Распыление воды">FIRE</button>
-        <button id="touch-interact" class="touch-button touch-interact" aria-label="Взаимодействовать">E</button>
+        <button id="touch-fire" class="touch-button touch-fire" aria-label="Распыление воды">ОГОНЬ</button>
+        <button id="touch-interact" class="touch-button touch-interact" aria-label="Взаимодействовать">ДЕЙСТВИЕ</button>
       </div>
     </section>
     <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
@@ -120,25 +120,7 @@
     <footer class="bottom-hints"><span><kbd>W A S D</kbd> ПЕРЕМЕЩЕНИЕ</span><span><kbd>SHIFT</kbd> БЕГ</span><span><kbd>SPACE</kbd> ИМПУЛЬС</span><span><kbd>E</kbd> ВЗАИМОДЕЙСТВИЕ</span><span><kbd>МЫШЬ</kbd> ОБЗОР</span></footer>
     <div class="build-tag">SINGLE PLAYER 0.5 <i>·</i> PBR MATERIALS <i>·</i> WEBGL2</div>
   </main>
-  <script>
-(async()=>{
-  const boot=document.createElement('div'); boot.id='boot-screen'; boot.textContent='SOLAR EXTINCTION · ЗАГРУЗКА';
-  boot.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#071018;color:#d9f3f0;font:12px monospace;letter-spacing:.12em';
-  document.body.appendChild(boot);
-  try {
-    const response=await fetch('./src/main.js.gz');
-    if(!response.ok) throw new Error('Не удалось загрузить игровой модуль');
-    if(!('DecompressionStream' in window)) throw new Error('Обновите браузер для запуска игры');
-    const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
-    const source=await new Response(stream).text();
-    const blob=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
-    const script=document.createElement('script'); script.src=blob;
-    script.onload=()=>{boot.remove();URL.revokeObjectURL(blob);};
-    script.onerror=()=>{boot.textContent='ОШИБКА ЗАПУСКА';};
-    document.body.appendChild(script);
-  } catch(error) { boot.textContent='ОШИБКА: '+error.message; console.error(error); }
-})();
-</script>
+  <script src="./src/main.js"></script>
   <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(() => {});</script>
 </body>
 </html>
